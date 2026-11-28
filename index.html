@@ -26,7 +26,7 @@ footer{text-align:center;color:#777;padding:20px}
 <body>
 <header>
 <h1>â RMR SOLAR</h1>
-<p>GestiÃ³n de energÃ­a solar</p>
+<p>GestiÃ³n de energÃ­a solar Â· V5</p>
 </header>
 <main>
 <section>
@@ -146,22 +146,35 @@ async function leerFoto(){
  $("estado").textContent="Preparando lector de imÃ¡genesâ¦";
  worker=await Tesseract.createWorker("spa+eng",1,{logger:m=>{if(turno===revision&&m.status==="recognizing text") $("estado").textContent="Leyendo imagen: "+Math.round(m.progress*100)+"%";}});
  const img=new Image(); img.src=urlFoto; await img.decode();
- // Automatically isolate the three cards in the illustrated DEYE layout.
- const regions=[[.25,.438,.57,.500],[.36,.558,.60,.620],[.09,.620,.47,.683]];
+ // Separate label and numeric readings; do not reuse a global list.
+ const regions=[[.35,.447,.54,.492],[.46,.57,.56,.612],[.198,.632,.421,.674]];
+ const numbers=[[.35,.466,.49,.491],[.46,.589,.55,.612],[.198,.651,.33,.674]];
  const labels=[/producci[oÃ³]n/i,/carga/i,/carga\s*por\s*ups/i];
  const found=[];
- await worker.setParameters({tessedit_pageseg_mode:'6'});
+ function crop(box,scale){
+   const [x,y,r,b]=box,c=document.createElement('canvas');
+   const w=(r-x)*img.naturalWidth,h=(b-y)*img.naturalHeight;
+   c.width=Math.round(w*scale);c.height=Math.round(h*scale);
+   const ctx=c.getContext('2d',{willReadFrequently:true});
+   ctx.drawImage(img,x*img.naturalWidth,y*img.naturalHeight,w,h,0,0,c.width,c.height);
+   const d=ctx.getImageData(0,0,c.width,c.height);let lo=255,hi=0;
+   for(let j=0;j<d.data.length;j+=4){let v=Math.round(.299*d.data[j]+.587*d.data[j+1]+.114*d.data[j+2]);d.data[j]=v;lo=Math.min(lo,v);hi=Math.max(hi,v);}
+   for(let j=0;j<d.data.length;j+=4){let v=Math.round(255*(d.data[j]-lo)/Math.max(1,hi-lo));d.data[j]=d.data[j+1]=d.data[j+2]=v;}
+   ctx.putImageData(d,0,0);return c;
+ }
  for(let i=0;i<3;i++){
    if(turno!==revision)return;
-   const [x,y,r,b]=regions[i], c=document.createElement('canvas');
-   const w=(r-x)*img.width,h=(b-y)*img.height;
-   c.width=Math.round(w*3);c.height=Math.round(h*3);
-   const ctx=c.getContext('2d');ctx.filter='grayscale(1) contrast(1.5)';
-   ctx.drawImage(img,x*img.width,y*img.height,w,h,0,0,c.width,c.height);
-   const {data}=await worker.recognize(c);
-   const t=data.text;
-   const m=[...t.matchAll(/(\d+(?:[.,]\d+)?)\s*(k\s*w|w)\b/gi)];
-   found.push(labels[i].test(t)&&m.length===1?Number(m[0][1].replace(',','.'))*(/^k/i.test(m[0][2])?1000:1):null);
+   await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});
+   const {data:card}=await worker.recognize(crop(regions[i],3));
+   if(!labels[i].test(card.text)){found.push(null);continue;}
+   await worker.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789.,kKWw'});
+   const {data:num}=await worker.recognize(crop(numbers[i],4));
+   const m=num.text.trim().match(/^(\d+(?:[.,]\d+)?)[.,]*\s*(k\s*w|w)?$/i);
+   if(!m){found.push(null);continue;}
+   const unit=m[2]||((card.text.match(/\d[\d.,]*\s*(k\s*w|w)\b/i)||[])[1]);
+   // Missing unit is ambiguous; never silently treat decimal kW as W.
+   if(!unit){found.push(null);continue;}
+   found.push(Number(m[1].replace(',','.'))*(/^k/i.test(unit)?1000:1));
  }
  if(turno!==revision)return;
  const [s,carga,ups]=found;
