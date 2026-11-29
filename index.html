@@ -1,9 +1,10 @@
+
 <!doctype html>
 <html lang="es-AR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RMR Solar V12</title>
+<title>RMR Solar V13</title>
 <style>
 * {box-sizing:border-box}
 [hidden] {display:none!important}
@@ -78,12 +79,41 @@ section,.panel {padding:13px}
 .heading {gap:12px}
 .brand {padding-right:12px}
 }
+
+:root {background:#e6eef9}
+header {background:linear-gradient(115deg,#071a37,#174882)}
+.shell {width:min(100% - 28px,790px)}
+.heading {padding:17px 0}
+nav {box-shadow:0 2px 8px #102a5010}
+nav a:first-child {background:transparent}
+nav a:hover,nav a:focus-visible {background:#eaf1ff}
+#result {margin-top:0;padding:16px;background:#f7faff}
+.metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.metric {min-height:100px;position:relative;padding:15px 13px}
+.metric i {position:absolute;right:12px;bottom:11px;margin:0;background:#ffffff99;width:42px;height:42px;font-size:26px}
+.metric strong {padding-right:45px;font-size:clamp(24px,5vw,36px);margin-top:10px}
+.sun {background:linear-gradient(120deg,#fff4d8,#ffe39b)}
+.home {background:linear-gradient(120deg,#edf5ff,#cddfff)}
+.grid {background:linear-gradient(120deg,#f3eeff,#e2d6fa)}
+.battery {background:linear-gradient(120deg,#e9faf0,#c5ecd7)}
+.panels {margin:10px 0 0}
+.panel {min-height:137px}
+#save {margin-top:10px}
+#save:disabled {display:none}
+#leer:disabled {opacity:.6;cursor:wait}
+#balance:empty {display:none}
+@media(max-width:470px) {
+ .metric {padding:11px;min-height:108px}
+ .metric i {width:31px;height:31px;font-size:20px;right:7px;bottom:10px}
+ .metric strong {padding-right:29px;font-size:23px}
+ .panel {padding:11px}
+}
 </style>
 </head>
 <body>
 <header><div class="shell heading">
   <div class="brand"><b>RMR</b><small>SISTEMAS</small></div>
-  <div><h1>Energía Solar</h1><p>Monitoreo y análisis DEYE · V12</p></div>
+  <div><h1>Energía Solar</h1><p>Monitoreo y análisis DEYE · V13</p></div>
 </div></header>
 <nav class="shell" aria-label="Secciones">
   <a href="#captura">Captura</a>
@@ -91,14 +121,8 @@ section,.panel {padding:13px}
   <a href="#historialPanel">Historial</a>
 </nav>
 <main class="shell">
-  <section id="captura" aria-labelledby="capturaTitulo">
-    <h2 id="capturaTitulo">Analizador de captura DEYE</h2>
-    <div class="controls">
-      <label>Captura DEYE<input id="foto" type="file" accept="image/*"></label>
-      <button id="leer" type="button">Analizar captura</button>
-    </div>
-    <p id="estado" role="status"></p>
-    <div id="result" hidden>
+    <section id="result" aria-labelledby="tableroTitulo">
+      <h2 id="tableroTitulo">Resumen solar</h2>
       <div class="metrics">
         <div class="metric sun"><i aria-hidden="true">☀</i>Producción solar<strong id="solar"></strong></div>
         <div class="metric home"><i aria-hidden="true">⌂</i>Consumo<strong id="carga"></strong></div>
@@ -113,14 +137,22 @@ section,.panel {padding:13px}
         </div>
         <div class="panel">
           <h3>Balance solar</h3>
-          <div class="chart"><div class="ring" id="ring" aria-hidden="true"><span id="ringLabel">—</span></div><p id="pct"></p></div>
+          <div class="chart"><div class="ring" id="ring" aria-hidden="true"><span id="ringLabel">—</span></div><p id="pct">Consumo respecto a generación</p></div>
           <div id="bar" aria-hidden="true"><div id="used"></div></div>
           <p id="balance"></p>
           <p class="total-label">Consumo total <strong id="total"></strong></p>
         </div>
       </div>
-      <button id="save" type="button">Guardar medición</button>
+      <button id="save" type="button" disabled>Guardar medición</button>
+    </section>
+
+  <section id="captura" aria-labelledby="capturaTitulo">
+    <h2 id="capturaTitulo">Analizador de captura DEYE</h2>
+    <div class="controls">
+      <label>Captura DEYE<input id="foto" type="file" accept="image/*"></label>
+      <button id="leer" type="button">Analizar captura</button>
     </div>
+    <p id="estado" role="status"></p>
     <details><summary>Texto reconocido</summary><div id="debug"></div></details>
   </section>
   <div class="lower">
@@ -146,9 +178,17 @@ section,.panel {padding:13px}
     </section>
   </div>
 </main>
-<footer>RMR SISTEMAS · Energía Solar · V12</footer>
+<footer>RMR SISTEMAS · Energía Solar · V13</footer>
 <script>
-const $=id=>document.getElementById(id);let datos;try{datos=JSON.parse(localStorage.getItem('rmrSolar'))}catch{}if(!Array.isArray(datos)||!datos.length)datos=[{nombre:'Campo La Juliana',paneles:7,potencia:650,inversor:'DEYE',historial:[]},{nombre:'Villa Sena',historial:[]}];let medicion=null,rev=0;const campos=['paneles','potencia','inversor','baterias'];const cliente=()=>datos[+$('clientes').value];function persist(){localStorage.setItem('rmrSolar',JSON.stringify(datos))}function reset(){rev++;medicion=null;$('result').hidden=true;$('estado').textContent='';$('debug').replaceChildren()}function mostrar(){reset();$('foto').value='';campos.forEach(k=>$(k).value=cliente()[k]??'');$('historial').replaceChildren();(cliente().historial||[]).slice().reverse().forEach(r=>{let p=document.createElement('p');p.textContent=`${r.fecha} | Solar ${r.s} W | Consumo ${r.h} W | ${r.p==null?'Sin generaci\u00f3n':Number(r.p).toFixed(2)+'%'}`;$('historial').append(p)})}function lista(i=0){$('clientes').replaceChildren(...datos.map((c,n)=>new Option(c.nombre,n)));$('clientes').value=i;mostrar()}$('clientes').onchange=mostrar;$('add').onclick=()=>{let nombre=$('nombre').value.trim();if(nombre){datos.push({nombre,historial:[]});persist();$('nombre').value='';lista(datos.length-1)}};$('guardar').onclick=()=>{campos.forEach(k=>cliente()[k]=$(k).value);persist();alert('Instalaci\u00f3n guardada')};$('foto').onchange=reset;
+const $=id=>document.getElementById(id);let datos;try{datos=JSON.parse(localStorage.getItem('rmrSolar'))}catch{}if(!Array.isArray(datos)||!datos.length)datos=[{nombre:'Campo La Juliana',paneles:7,potencia:650,inversor:'DEYE',historial:[]},{nombre:'Villa Sena',historial:[]}];let medicion=null,rev=0;const campos=['paneles','potencia','inversor','baterias'];const cliente=()=>datos[+$('clientes').value];function persist(){localStorage.setItem('rmrSolar',JSON.stringify(datos))}function reset(){
+ rev++;
+ medicion=null;
+ for(const id of ['solar','carga','ups','bat','total','soc'])$(id).textContent='—';
+ $('pct').textContent='Consumo respecto a generación';
+ $('balance').textContent='';
+ $('used').style.width='0%';
+ $('save').disabled=true;
+ $('estado').textContent='';$('debug').replaceChildren()}function mostrar(){reset();$('foto').value='';campos.forEach(k=>$(k).value=cliente()[k]??'');$('historial').replaceChildren();(cliente().historial||[]).slice().reverse().forEach(r=>{let p=document.createElement('p');p.textContent=`${r.fecha} | Solar ${r.s} W | Consumo ${r.h} W | ${r.p==null?'Sin generaci\u00f3n':Number(r.p).toFixed(2)+'%'}`;$('historial').append(p)})}function lista(i=0){$('clientes').replaceChildren(...datos.map((c,n)=>new Option(c.nombre,n)));$('clientes').value=i;mostrar()}$('clientes').onchange=mostrar;$('add').onclick=()=>{let nombre=$('nombre').value.trim();if(nombre){datos.push({nombre,historial:[]});persist();$('nombre').value='';lista(datos.length-1)}};$('guardar').onclick=()=>{campos.forEach(k=>cliente()[k]=$(k).value);persist();alert('Instalaci\u00f3n guardada')};$('foto').onchange=reset;
 async function reconocer(f){let key=localStorage.getItem('rmrOcrKey');if(!key){key=prompt('Ingres\u00e1 tu API key gratuita de OCR.space');if(!key)throw Error('Se necesita una API key.');localStorage.setItem('rmrOcrKey',key.trim())}let im=new Image(),url=URL.createObjectURL(f);try{im.src=url;await im.decode();let canvas=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));canvas.width=Math.round(im.naturalWidth*scale);canvas.height=Math.round(im.naturalHeight*scale);canvas.getContext('2d').drawImage(im,0,0,canvas.width,canvas.height);let blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.88));let form=new FormData();form.append('file',blob,'deye.jpg');form.append('OCREngine','3');form.append('language','spa');form.append('isOverlayRequired','false');let response=await fetch('https://api.ocr.space/parse/image',{method:'POST',headers:{apikey:key.trim()},body:form});let data=await response.json();if(response.status===401||response.status===403||/invalid api key/i.test(JSON.stringify(data.ErrorMessage||'')))localStorage.removeItem('rmrOcrKey');if(!response.ok||data.IsErroredOnProcessing)throw Error([data.ErrorMessage,data.ErrorDetails].flat().filter(Boolean).join(' ')||'Error OCR '+response.status);return (data.ParsedResults||[]).map(x=>x.ParsedText||'').join('\n')}finally{URL.revokeObjectURL(url)}}
 function extraerTabla(t){
  const n=t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\u2212\u2013]/g,'-').replace(/\|/g,' ').replace(/\s+/g,' ').toLowerCase();
@@ -182,6 +222,6 @@ function extraer(t){
  if(solar<0||carga<0||ups<0||porcentaje>100)throw Error('Valores fuera de rango.');
  return [solar,carga+ups,red,bat,porcentaje];
 }
-$('leer').onclick=async()=>{let f=$('foto').files[0];if(!f){$('estado').textContent='Seleccion\u00e1 una captura.';return}reset();let token=rev;$('leer').disabled=true;try{$('estado').textContent='Analizando captura con OCR Engine 3\u2026';let t=await reconocer(f);if(token!==rev)return;let pre=document.createElement('pre');pre.style.whiteSpace='pre-wrap';pre.textContent=t;$('debug').append(pre);let vals=extraer(t);let [s,c,u,b,soc]=vals,h=c,p=s>0?h/s*100:null;medicion={s,c,red:u,b,soc,h,p};let fmt=n=>n.toLocaleString('es-AR',{maximumFractionDigits:2})+' W';for(let [id,n] of [['solar',s],['carga',c],['ups',u],['bat',b],['total',h]])$(id).textContent=fmt(n);$('soc').textContent=soc+' %';$('balance').textContent=(s>=h?'Excedente te\u00f3rico: ':'Demanda superior a generaci\u00f3n: ')+fmt(Math.abs(s-h));$('pct').textContent=p===null?'Sin generaci\u00f3n solar':p.toFixed(2)+'% de consumo respecto a generaci\u00f3n';$('used').style.width=(p===null?100:Math.min(100,p))+'%';$('result').hidden=false;$('estado').textContent='Lectura completada. Verific\u00e1 los valores antes de guardar.'}catch(e){if(token===rev)$('estado').textContent=e.message||'Error de lectura'}finally{$('leer').disabled=false}};$('save').onclick=()=>{if(!medicion)return;(cliente().historial??=[]).push({...medicion,fecha:new Date().toLocaleString('es-AR')});persist();mostrar()};lista();</script><script>const visual=new MutationObserver(()=>{const soc=parseFloat(document.getElementById('soc').textContent);const p=parseFloat(document.getElementById('pct').textContent);document.getElementById('socFill').style.width=(Number.isFinite(soc)?Math.max(0,Math.min(100,soc)):0)+'%';document.getElementById('ring').style.setProperty('--percent',(Number.isFinite(p)?Math.max(0,Math.min(100,p)):0)+'%');document.getElementById('ringLabel').textContent=Number.isFinite(p)?p.toLocaleString('es-AR',{maximumFractionDigits:2})+'%':'\u2014'});for(const id of ['soc','pct'])visual.observe(document.getElementById(id),{childList:true,characterData:true,subtree:true});</script>
+$('leer').onclick=async()=>{let f=$('foto').files[0];if(!f){$('estado').textContent='Seleccion\u00e1 una captura.';return}reset();let token=rev;$('leer').disabled=true;try{$('estado').textContent='Analizando captura con OCR Engine 3\u2026';let t=await reconocer(f);if(token!==rev)return;let pre=document.createElement('pre');pre.style.whiteSpace='pre-wrap';pre.textContent=t;$('debug').append(pre);let vals=extraer(t);let [s,c,u,b,soc]=vals,h=c,p=s>0?h/s*100:null;medicion={s,c,red:u,b,soc,h,p};let fmt=n=>n.toLocaleString('es-AR',{maximumFractionDigits:2})+' W';for(let [id,n] of [['solar',s],['carga',c],['ups',u],['bat',b],['total',h]])$(id).textContent=fmt(n);$('soc').textContent=soc+' %';$('balance').textContent=(s>=h?'Excedente te\u00f3rico: ':'Demanda superior a generaci\u00f3n: ')+fmt(Math.abs(s-h));$('pct').textContent=p===null?'Sin generaci\u00f3n solar':p.toFixed(2)+'% de consumo respecto a generaci\u00f3n';$('used').style.width=(p===null?100:Math.min(100,p))+'%';$('save').disabled=false;$('estado').textContent='Lectura completada. Verific\u00e1 los valores antes de guardar.'}catch(e){if(token===rev)$('estado').textContent=e.message||'Error de lectura'}finally{$('leer').disabled=false}};$('save').onclick=()=>{if(!medicion)return;(cliente().historial??=[]).push({...medicion,fecha:new Date().toLocaleString('es-AR')});persist();mostrar()};lista();</script><script>const visual=new MutationObserver(()=>{const soc=parseFloat(document.getElementById('soc').textContent);const p=parseFloat(document.getElementById('pct').textContent);document.getElementById('socFill').style.width=(Number.isFinite(soc)?Math.max(0,Math.min(100,soc)):0)+'%';document.getElementById('ring').style.setProperty('--percent',(Number.isFinite(p)?Math.max(0,Math.min(100,p)):0)+'%');document.getElementById('ringLabel').textContent=Number.isFinite(p)?p.toLocaleString('es-AR',{maximumFractionDigits:2})+'%':'\u2014'});for(const id of ['soc','pct'])visual.observe(document.getElementById(id),{childList:true,characterData:true,subtree:true});</script>
 </body>
 </html>
